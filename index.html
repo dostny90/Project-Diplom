@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetGuard AI — детекция аномалий трафика</title>
+<style>
+:root{--bg:#0e1620;--panel:#162230;--line:#243447;--tx:#e8eef4;--mu:#9db0c3;--ac:#43d1b8;--rd:#ff7a7a;--am:#f5c26b;--r:12px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+[hidden]{display:none!important}
+a{color:var(--ac)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.bar{display:flex;align-items:center;gap:24px;flex-wrap:wrap;padding:14px 32px;border-bottom:1px solid var(--line);background:#0b1118;position:sticky;top:0;z-index:5}
+.brand{font-weight:700;font-size:18px;color:var(--ac);margin-right:8px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{padding:10px 14px;border-radius:8px;color:var(--mu);text-decoration:none;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:#17323a;color:var(--tx)}
+#status{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+main{padding:28px 32px;max-width:1280px;margin:0 auto}
+h1{margin:0 0 4px;font-size:26px;letter-spacing:-.01em}
+h2{margin:0 0 14px;font-size:16px}
+.sub{color:var(--mu);margin:0 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+.gap{margin-top:16px}
+.k{color:var(--mu);font-size:13px}.v{font-size:30px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.t-ok{background:#16382f;color:#86e8cb}.t-bad{background:#4a2327;color:#ffb0b0}.t-warn{background:#4a3a1c;color:#f8d48c}.t-n{background:#243447;color:var(--mu)}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:11px 16px;min-height:44px;cursor:pointer;background:var(--ac);color:#06201b}
+button.g{background:#243447;color:var(--tx)}
+button.on{background:var(--ac);color:#06201b}
+button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.sp{justify-content:space-between}
+label{display:block;font-size:13px;color:var(--mu);margin:14px 0 6px}
+input,select{font:inherit;width:100%;background:var(--bg);color:var(--tx);border:1px solid #33465a;border-radius:8px;padding:11px 12px;min-height:44px}
+input[aria-invalid=true]{border-color:var(--rd)}
+.err{color:#ffb0b0;font-size:13px;margin-top:6px}
+.sc{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--mu);font-weight:500;padding:8px 10px;white-space:nowrap}
+td{padding:11px 10px;border-top:1px solid var(--line);white-space:nowrap}
+tbody tr{cursor:pointer}tbody tr:hover{background:#1b2b3c}tr.sel{background:#1d3340!important}
+.lnk{background:none;color:var(--ac);padding:0;min-height:0;font-weight:500}
+.bar2{height:8px;border-radius:4px;background:var(--ac);min-width:2px}
+.track{background:#0e1620;border-radius:4px;margin:6px 0 14px}
+.note{padding:14px 16px;border-radius:10px;background:#2a2412;border:1px solid #5a4a22;color:#f8d48c;margin-bottom:16px}
+.note.bad{background:#2d1a1d;border-color:#6a2f35;color:#ffb0b0}
+.empty{color:var(--mu);padding:24px 8px;text-align:center}
+pre{margin:0;background:var(--bg);border-radius:8px;padding:12px;overflow:auto;font-size:12.5px;max-height:240px;color:#c9d6e2}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px}dt{color:var(--mu)}dd{margin:0;word-break:break-all}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+footer{max-width:1280px;margin:0 auto;padding:8px 32px 40px;color:var(--mu);font-size:13px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+@media(max-width:700px){.bar,main,footer{padding-left:16px;padding-right:16px}#status{margin-left:0}.pair{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.bar2{transition:width .4s}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="brand">NetGuard AI</span>
+  <nav aria-label="Разделы">
+    <a href="#overview" data-r="overview">Обзор</a>
+    <a href="#anomalies" data-r="anomalies">Аномалии</a>
+    <a href="#check" data-r="check">Проверка потока</a>
+  </nav>
+  <div id="status" aria-live="polite"></div>
+</header>
+
+<main>
+<section id="v-overview" hidden>
+  <div class="row sp"><div><h1>Обзор</h1><p class="sub" id="ov-sub">Загрузка…</p></div><button class="g" id="ov-refresh">Обновить</button></div>
+  <div id="ov-msg"></div>
+  <div class="grid g4" id="kpis"></div>
+  <div class="grid g2 gap">
+    <div class="card"><h2>Аномалии по часам за последние сутки</h2><div id="chart"></div></div>
+    <div class="card"><h2>Источники с наибольшим числом аномалий</h2><div id="top"></div></div>
+  </div>
+  <div class="card gap"><div class="row sp"><h2>Последние аномалии</h2><a href="#anomalies">Все аномалии</a></div><div class="sc" id="recent"></div></div>
+</section>
+
+<section id="v-anomalies" hidden>
+  <h1>Аномалии</h1><p class="sub">Потоки, которые модель признала аномальными. Новые сверху.</p>
+  <div class="card">
+    <div class="row">
+      <div style="flex:1;min-width:200px"><label for="q" style="margin-top:0">Поиск по адресу или метке</label><input id="q" placeholder="192.168.10.45"></div>
+      <div style="width:150px"><label for="lim" style="margin-top:0">Показать</label><select id="lim"><option>50</option><option>100</option><option>500</option></select></div>
+      <div style="width:170px"><label for="minc" style="margin-top:0">Уверенность</label><select id="minc"><option value="0">любая</option><option value="70">от 70%</option><option value="90">от 90%</option></select></div>
+    </div>
+    <div class="row gap">
+      <button id="an-refresh">Обновить</button>
+      <button class="g" id="auto" aria-pressed="false">Автообновление: выкл</button>
+      <button class="g" id="csv">Скачать CSV</button>
+      <span class="k" id="an-count"></span>
+    </div>
+  </div>
+  <div id="an-msg" class="gap"></div>
+  <div class="grid g2 gap" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))">
+    <div class="card"><div class="sc" id="an-table"></div></div>
+    <div class="card" id="detail"><div class="empty">Выберите строку, чтобы увидеть подробности.</div></div>
+  </div>
+</section>
+
+<section id="v-check" hidden>
+  <h1>Проверка потока</h1><p class="sub">Введите признаки потока: модель скажет, нормальный он или аномальный. Незаполненные признаки считаются нулями.</p>
+  <div class="grid g2">
+    <form class="card" id="form" novalidate>
+      <h2>Признаки потока</h2>
+      <div class="pair"><div><label for="f-port">Dst Port</label><input id="f-port" inputmode="numeric" value="21"></div><div><label for="f-proto">Protocol</label><input id="f-proto" inputmode="numeric" value="6"></div></div>
+      <div class="pair"><div><label for="f-dur">Flow Duration</label><input id="f-dur" inputmode="decimal" value="1000"></div><div><label for="f-pk">Tot Fwd Pkts</label><input id="f-pk" inputmode="numeric" value="5"></div></div>
+      <div class="pair"><div><label for="f-sip">Src IP (необязательно)</label><input id="f-sip" placeholder="192.168.10.45"></div><div><label for="f-dip">Dst IP (необязательно)</label><input id="f-dip" placeholder="10.0.0.5"></div></div>
+      <div id="extra"></div>
+      <div class="row gap"><button type="button" class="g" id="add">Добавить признак CIC</button><button type="button" class="g" id="sample">Подставить пример</button></div>
+      <div class="row gap"><button type="submit" id="go">Проверить поток</button></div>
+    </form>
+    <div class="card" id="result" aria-live="polite"><div class="empty">Результат появится здесь.</div></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <details><summary>Настройки подключения</summary>
+    <div class="row"><input id="api" style="max-width:340px" aria-label="Адрес API" placeholder="http://localhost:8000"><button class="g" id="api-save">Сохранить</button></div>
+    <p class="k">Пустое поле: сервис отвечает по тому же адресу, с которого открыта страница.</p>
+  </details>
+</footer>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PROTO={1:'ICMP',6:'TCP',17:'UDP'};
+const defBase=location.protocol.startsWith('http')?'':'http://localhost:8000';
+let base=(()=>{try{const v=localStorage.getItem('apiBase');return v===null?defBase:v}catch{return defBase}})();
+const fmtT=s=>s?new Date(s).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+const ep=(ip,p)=>ip?ip+(p!=null?':'+p:''):(p!=null?'порт '+p:'—');
+const pct=c=>Number(c).toFixed(1)+'%';
+
+async function api(path,opt){
+  let r;
+  try{r=await fetch(base+path,opt)}catch{const e=new Error('Не удаётся подключиться к API'+(base?' по адресу '+base:'')+'. Проверьте, что сервис запущен (uvicorn backend.main:app) и адрес указан верно.');e.net=true;throw e}
+  let body=null;try{body=await r.json()}catch{}
+  if(!r.ok){
+    let d=body&&body.detail;
+    if(Array.isArray(d))d=d.map(x=>(x.loc?x.loc.slice(1).join('.')+': ':'')+x.msg).join('; ');
+    const e=new Error(d||('Ошибка '+r.status));e.status=r.status;throw e;
+  }
+  return body;
+}
+const note=(el,text,bad)=>{el.innerHTML=text?`<div class="note${bad?' bad':''}" role="alert">${esc(text)}</div>`:''};
+
+/* ---------- статус ---------- */
+async function health(){
+  const el=$('#status');
+  try{
+    const h=await api('/health');
+    const db={ok:['t-ok','База данных: ok'],disabled:['t-warn','База данных отключена'],unavailable:['t-bad','База данных недоступна']}[h.database]||['t-n','База данных: '+h.database];
+    el.innerHTML=`<span class="tag t-ok">Сервис: ${esc(h.status)}</span><span class="tag ${h.model_loaded?'t-ok':'t-bad'}">${h.model_loaded?'Модель загружена':'Модель не загружена'}</span><span class="tag ${db[0]}">${esc(db[1])}</span>`;
+  }catch{el.innerHTML='<span class="tag t-bad">API недоступен</span>'}
+}
+
+/* ---------- таблица ---------- */
+function table(list,full){
+  if(!list.length)return '<div class="empty">Аномалий не найдено.</div>';
+  const head=full?'<th>Время</th><th>Источник</th><th>Назначение</th><th>Протокол</th><th>Уверенность</th><th>Метка CIC</th>':'<th>Время</th><th>Источник</th><th>Назначение</th><th>Протокол</th><th>Уверенность</th>';
+  const rows=list.map(a=>`<tr data-id="${a.prediction_id}" class="${sel&&sel.prediction_id===a.prediction_id?'sel':''}"><td><button class="lnk" data-id="${a.prediction_id}">${esc(fmtT(a.created_at))}</button></td><td>${esc(ep(a.source_ip,a.source_port))}</td><td>${esc(ep(a.destination_ip,a.destination_port))}</td><td>${esc(PROTO[a.protocol]||a.protocol||'—')}</td><td><span class="tag t-bad">${pct(a.confidence)}</span></td>${full?`<td>${esc(a.raw_label||'—')}</td>`:''}</tr>`).join('');
+  return `<table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/* ---------- обзор ---------- */
+async function loadOverview(){
+  const msg=$('#ov-msg');
+  try{
+    const list=await api('/anomalies?limit=500');note(msg,'');
+    const n=list.length,src=new Set(list.map(a=>a.source_ip).filter(Boolean)).size;
+    const avg=n?list.reduce((s,a)=>s+a.confidence,0)/n:0;
+    $('#ov-sub').textContent=n?`По последним ${n} аномалиям. Обновлено ${new Date().toLocaleTimeString('ru-RU')}.`:'Аномалий пока нет.';
+    $('#kpis').innerHTML=[['Аномалий в выборке',n],['Уникальных источников',src],['Средняя уверенность',n?pct(avg):'—'],['Последняя аномалия',n?fmtT(list[0].created_at):'—']].map(([k,v],i)=>`<div class="card"><div class="k">${k}</div><div class="v" style="${i==3?'font-size:20px;margin-top:10px':''}">${esc(v)}</div></div>`).join('');
+    const now=Date.now(),b=Array(24).fill(0);
+    list.forEach(a=>{const i=23-Math.floor((now-new Date(a.created_at).getTime())/3600000);if(i>=0&&i<24)b[i]++});
+    const mx=Math.max(...b);
+    $('#chart').innerHTML=mx?`<svg viewBox="0 0 480 150" style="width:100%;height:auto" role="img" aria-label="Число аномалий по часам">${b.map((c,i)=>{const h=c/mx*100;return `<rect x="${i*20+2}" y="${110-h}" width="16" height="${Math.max(h,c?2:0)}" rx="3" fill="#43d1b8"><title>${c} за час, ${24-i} ч назад</title></rect>`}).join('')}<line x1="0" y1="111" x2="480" y2="111" stroke="#33465a"/><text x="0" y="132" fill="#9db0c3" font-size="12">24 ч назад</text><text x="478" y="132" fill="#9db0c3" font-size="12" text-anchor="end">сейчас</text><text x="478" y="12" fill="#9db0c3" font-size="12" text-anchor="end">максимум ${mx}</text></svg>`:'<div class="empty">За последние сутки аномалий нет.</div>';
+    const cnt={};list.forEach(a=>{if(a.source_ip)cnt[a.source_ip]=(cnt[a.source_ip]||0)+1});
+    const top=Object.entries(cnt).sort((x,y)=>y[1]-x[1]).slice(0,5),tm=top.length?top[0][1]:1;
+    $('#top').innerHTML=top.length?top.map(([ip,c])=>`<div class="row sp"><span>${esc(ip)}</span><span class="k">${c}</span></div><div class="track"><div class="bar2" style="width:${c/tm*100}%"></div></div>`).join(''):'<div class="empty">Нет данных об адресах источников.</div>';
+    $('#recent').innerHTML=table(list.slice(0,8),false);
+  }catch(e){
+    note(msg,e.status===503?'База данных недоступна или не настроена. '+e.message:e.message,true);
+    $('#kpis').innerHTML='';$('#chart').innerHTML='';$('#top').innerHTML='';$('#recent').innerHTML='';$('#ov-sub').textContent='Нет данных';
+  }
+}
+
+/* ---------- аномалии ---------- */
+let all=[],sel=null,timer=null;
+function filtered(){
+  const q=$('#q').value.trim().toLowerCase(),m=+$('#minc').value;
+  return all.filter(a=>a.confidence>=m&&(!q||[a.source_ip,a.destination_ip,a.raw_label,a.source_port,a.destination_port].some(x=>String(x??'').toLowerCase().includes(q))));
+}
+function drawAnomalies(){
+  const f=filtered();
+  $('#an-count').textContent=`Показано ${f.length} из ${all.length}`;
+  $('#an-table').innerHTML=table(f,true);
+}
+async function loadAnomalies(){
+  const b=$('#an-refresh');b.disabled=true;
+  try{
+    all=await api('/anomalies?limit='+$('#lim').value);note($('#an-msg'),'');
+    if(sel)sel=all.find(a=>a.prediction_id===sel.prediction_id)||sel;
+    drawAnomalies();
+  }catch(e){
+    all=[];drawAnomalies();$('#an-count').textContent='';
+    note($('#an-msg'),e.status===503?e.message+(/DATABASE_URL/.test(e.message)?'':' Нажмите «Обновить», когда база снова заработает.'):e.message,true);
+  }finally{b.disabled=false}
+}
+function showDetail(id){
+  sel=all.find(a=>String(a.prediction_id)===String(id));if(!sel)return;
+  drawAnomalies();
+  const a=sel;
+  $('#detail').innerHTML=`<div class="row sp"><h2 style="margin:0">Предсказание №${a.prediction_id}</h2><span class="tag t-bad">Аномалия</span></div><div class="k" style="margin-top:12px">Уверенность модели</div><div class="v">${pct(a.confidence)}</div><div class="track"><div class="bar2" style="width:${a.confidence}%;background:var(--rd)"></div></div>
+  <dl><dt>Поток</dt><dd>№${a.flow_id}</dd><dt>Источник</dt><dd>${esc(ep(a.source_ip,a.source_port))}</dd><dt>Назначение</dt><dd>${esc(ep(a.destination_ip,a.destination_port))}</dd><dt>Протокол</dt><dd>${esc(PROTO[a.protocol]||a.protocol||'—')}</dd><dt>Метка CIC</dt><dd>${esc(a.raw_label||'—')}</dd><dt>Модель</dt><dd>${esc(a.model_name)}</dd><dt>Поток замечен</dt><dd>${esc(fmtT(a.observed_at))}</dd><dt>Сохранено</dt><dd>${esc(fmtT(a.created_at))}</dd></dl>
+  <div class="row gap"><button class="g" id="copy">Копировать JSON</button></div><pre class="gap" id="json"></pre>`;
+  $('#json').textContent=JSON.stringify(a,null,2);
+  $('#copy').onclick=async e=>{try{await navigator.clipboard.writeText(JSON.stringify(a,null,2));e.target.textContent='Скопировано'}catch{e.target.textContent='Не удалось скопировать'}};
+}
+function csv(){
+  const f=filtered();if(!f.length)return;
+  const cols=['prediction_id','flow_id','created_at','observed_at','source_ip','source_port','destination_ip','destination_port','protocol','confidence','raw_label','model_name'];
+  const q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  const text='\ufeff'+cols.join(',')+'\n'+f.map(a=>cols.map(c=>q(a[c])).join(',')).join('\n');
+  const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));l.download='anomalies.csv';l.click();URL.revokeObjectURL(l.href);
+}
+
+/* ---------- проверка ---------- */
+const core=[['f-port','Dst Port'],['f-proto','Protocol'],['f-dur','Flow Duration'],['f-pk','Tot Fwd Pkts']];
+function addExtra(n='',v=''){
+  const d=document.createElement('div');d.className='pair';
+  d.innerHTML=`<div><label>Название признака</label><input class="xn" placeholder="Flow Byts/s" value="${esc(n)}"></div><div><label>Значение</label><input class="xv" inputmode="decimal" value="${esc(v)}"></div>`;
+  $('#extra').appendChild(d);
+}
+async function submitFlow(ev){
+  ev.preventDefault();
+  $$('#form input').forEach(i=>{i.removeAttribute('aria-invalid')});
+  $$('#form .err').forEach(e=>e.remove());
+  const flow={};let bad=false;
+  const bump=(inp,text)=>{bad=true;inp.setAttribute('aria-invalid','true');inp.insertAdjacentHTML('afterend',`<div class="err">${text}</div>`)};
+  const num=(inp,name)=>{const v=inp.value.trim();if(v==='')return;const x=Number(v.replace(',','.'));if(!Number.isFinite(x))bump(inp,'Введите число');else flow[name]=x};
+  core.forEach(([id,name])=>num($('#'+id),name));
+  [['f-sip','Src IP'],['f-dip','Dst IP']].forEach(([id,name])=>{const v=$('#'+id).value.trim();if(v)flow[name]=v});
+  $$('#extra .pair').forEach(p=>{const n=p.querySelector('.xn'),v=p.querySelector('.xv');if(!n.value.trim()&&!v.value.trim())return;if(!n.value.trim())bump(n,'Укажите название');else num(v,n.value.trim())});
+  const r=$('#result');
+  if(bad)return;
+  if(!Object.keys(flow).length){r.innerHTML='<div class="note bad" role="alert">Заполните хотя бы один признак потока.</div>';return}
+  const go=$('#go');go.disabled=true;go.textContent='Проверяем…';
+  try{
+    const p=await api('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(flow)});
+    const an=p.is_anomaly;
+    r.innerHTML=`<div class="row sp"><h2 style="margin:0">Результат</h2><span><span class="tag ${an?'t-bad':'t-ok'}">${an?'Аномалия':'Норма'}</span> <span class="tag ${p.saved?'t-ok':'t-warn'}">${p.saved?'Сохранено в БД':'Не сохранено'}</span></span></div>
+    <div class="k" style="margin-top:14px">Уверенность модели в этом вердикте</div><div class="v">${pct(p.confidence)}</div><div class="track"><div class="bar2" style="width:${p.confidence}%;background:${an?'var(--rd)':'var(--ac)'}"></div></div>
+    ${p.saved?`<div class="k">Поток №${p.flow_id}, предсказание №${p.prediction_id}. ${an?'<a href="#anomalies">Открыть список аномалий</a>':'Нормальные потоки сохраняются, но в список аномалий не попадают.'}</div>`:'<div class="k">База данных не настроена (нет DATABASE_URL): результат показан, но не сохранён.</div>'}<pre class="gap" id="sent"></pre>`;
+    $('#sent').textContent='Отправлено: '+JSON.stringify(flow);
+  }catch(e){
+    const t=e.status===422?'Не удалось проверить поток: '+e.message:e.status===503?'База данных недоступна, поток не проверен. Попробуйте позже.':e.message;
+    r.innerHTML=`<div class="note bad" role="alert">${esc(t)}</div>`;
+  }finally{go.disabled=false;go.textContent='Проверить поток'}
+}
+
+/* ---------- маршрутизация ---------- */
+function route(){
+  const h=['overview','anomalies','check'].includes(location.hash.slice(1))?location.hash.slice(1):'overview';
+  ['overview','anomalies','check'].forEach(r=>{$('#v-'+r).hidden=r!==h});
+  $$('nav a').forEach(a=>{if(a.dataset.r===h)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  clearInterval(timer);
+  if(h==='overview'){loadOverview();timer=setInterval(loadOverview,15000)}
+  if(h==='anomalies'){loadAnomalies();if($('#auto').getAttribute('aria-pressed')==='true')timer=setInterval(loadAnomalies,10000)}
+}
+window.addEventListener('hashchange',route);
+$('#ov-refresh').onclick=loadOverview;
+$('#an-refresh').onclick=loadAnomalies;
+$('#lim').onchange=loadAnomalies;
+$('#q').oninput=drawAnomalies;$('#minc').onchange=drawAnomalies;
+$('#csv').onclick=csv;
+$('#auto').onclick=e=>{const on=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',on);e.target.textContent='Автообновление: '+(on?'вкл':'выкл');e.target.classList.toggle('on',on);clearInterval(timer);if(on)timer=setInterval(loadAnomalies,10000)};
+$('#an-table').onclick=e=>{const t=e.target.closest('[data-id]');if(t)showDetail(t.dataset.id)};
+$('#recent').onclick=e=>{if(e.target.closest('[data-id]'))location.hash='#anomalies'};
+$('#add').onclick=()=>addExtra();
+$('#sample').onclick=()=>{[['f-port',21],['f-proto',6],['f-dur',1000],['f-pk',5]].forEach(([i,v])=>$('#'+i).value=v);$('#f-sip').value='';$('#f-dip').value='';$('#extra').innerHTML=''};
+$('#form').onsubmit=submitFlow;
+$('#api').value=base;
+$('#api-save').onclick=()=>{base=$('#api').value.trim().replace(/\/$/,'');try{localStorage.setItem('apiBase',base)}catch{}health();route()};
+health();setInterval(health,15000);route();
+</script>
+</body>
+</html>
