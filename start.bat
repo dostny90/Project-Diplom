@@ -19,6 +19,6 @@ if errorlevel 1 (
 
 echo Запуск сервиса: http://localhost:8000/
 rem Браузер открывается только когда сервис ответит на /health (ждём до 60 с)
-start "" /b powershell -NoProfile -Command "for($i=0;$i -lt 60;$i++){try{Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://localhost:8000/health | Out-Null; Start-Process 'http://localhost:8000/'; break}catch{Start-Sleep -Seconds 1}}"
+start "" /b powershell -NoProfile -Command "for($i=0;$i -lt 60;$i++){try{Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 http://127.0.0.1:8000/health | Out-Null; Start-Process 'http://localhost:8000/'; break}catch{Start-Sleep -Seconds 1}}"
 python -m uvicorn backend.main:app
 pause
