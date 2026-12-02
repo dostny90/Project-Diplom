@@ -78,7 +78,7 @@ def test_predict_rejects_empty_flow(client):
 
 
 def test_predict_rejects_non_numeric_feature(client):
-    response = client.post("/predict", json={"Dst Port": "не число"})
+    response = client.post("/predict", json={"Flow Duration": "не число"})
     assert response.status_code == 422
 
 
