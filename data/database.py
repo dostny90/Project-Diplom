@@ -166,3 +166,43 @@ def predict_and_save(
     result = detector.predict(input_data)
     flow_id, prediction_id = save_prediction(input_data, result, model_name)
     return {**result, "flow_id": flow_id, "prediction_id": prediction_id}
+
+
+def create_database_if_missing() -> bool:
+    """Create the database named in DATABASE_URL if it does not exist yet.
+
+    Returns True if the database was created. Connects to the service database
+    "postgres" on the same server, because the target database may not exist.
+    """
+    import psycopg
+    from psycopg import sql
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+    target = conninfo_to_dict(_db_url()).get("dbname")
+    if not target or target == "postgres":
+        return False
+    with psycopg.connect(make_conninfo(_db_url(), dbname="postgres"), autocommit=True) as connection:
+        exists = connection.execute(
+            "SELECT 1 FROM pg_database WHERE datname = %s", (target,)).fetchone()
+        if exists:
+            return False
+        connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(target)))
+    return True
+
+
+if __name__ == "__main__":
+    # python -m data.database — создать базу (если её нет) и таблицы
+    import sys
+
+    import psycopg
+
+    try:
+        if create_database_if_missing():
+            print("База данных создана.")
+        initialize_database()
+    except RuntimeError as exc:
+        sys.exit(f"Ошибка: {exc}")
+    except psycopg.OperationalError as exc:
+        sys.exit("Не удалось подключиться к PostgreSQL. Проверьте, что он запущен, "
+                 f"а логин и пароль в DATABASE_URL верные.\n{exc}")
+    print("Таблицы готовы.")
