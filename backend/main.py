@@ -13,11 +13,15 @@ from typing import Any
 
 import psycopg
 from fastapi import Body, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from data import database
 from ml_model.predict import AnomalyDetector
 
-MODEL_DIR = Path(__file__).resolve().parents[1] / "ml_model"
+ROOT_DIR = Path(__file__).resolve().parents[1]
+MODEL_DIR = ROOT_DIR / "ml_model"
+INDEX_HTML = ROOT_DIR / "index.html"
 
 SAMPLE_FLOW = {
     "Dst Port": 21,
@@ -43,6 +47,21 @@ app = FastAPI(
                 "и хранение результатов в PostgreSQL.",
     lifespan=lifespan,
 )
+
+# Разрешаем запросы из интерфейса, даже если index.html открыт как файл
+# или с другого адреса (например, Live Server в VS Code)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    """Интерфейс NetGuard AI: открывается по адресу http://localhost:8000/."""
+    return FileResponse(INDEX_HTML)
 
 
 def _database_enabled() -> bool:

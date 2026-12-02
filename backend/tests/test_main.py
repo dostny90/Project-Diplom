@@ -103,3 +103,17 @@ def test_anomalies_returns_rows(client, with_database, monkeypatch):
 
 def test_anomalies_limit_is_validated(client, with_database):
     assert client.get("/anomalies", params={"limit": 0}).status_code == 422
+
+
+def test_index_serves_ui(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "NetGuard AI" in response.text
+
+
+def test_cors_allows_ui_opened_as_file(client):
+    response = client.options(
+        "/predict",
+        headers={"Origin": "null", "Access-Control-Request-Method": "POST"},
+    )
+    assert response.headers["access-control-allow-origin"] == "*"
